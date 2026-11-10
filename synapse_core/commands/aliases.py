@@ -13,6 +13,7 @@ MODEL_ALIASES: dict[str, str] = {
     "4.7": "claude-opus-4-7[1m]",
     "4.8": "claude-opus-4-8[1m]",
     "5.1": "claude-fable-5-1",
+    "5.2": "claude-fable-5-2",
     "5.5": "claude-opus-5-5[1m]",
     "5": "fable",
     "5o": "opus",
