@@ -6,7 +6,8 @@
 
 - /clear (alias /new) — fresh session, keeps current model
 - /stop — interrupt, keep sid
-- /model <id|alias> — swap model, keep sid; becomes the new default (survives restart)
+- /model — numbered menu from cc's own list: 1 newest Opus, 2 newest Fable, 3 newest Sonnet. A bare 1/2/3 as the very next message picks
+- /model <1|2|3|claude-...> — swap model, keep sid; becomes the new default (survives restart). Full id passes through as is; any other argument shows the menu
 - /info (alias /status, /usage) — model | effort | health / sid | uptime | ctx
 - /help — render this file
 - /thinking on|off — emit thinking block per turn
@@ -27,14 +28,6 @@
 ## Bare commands (no /)
 
 - mm- / mm+ — block/unblock session in marrow audit_log
-
-## Aliases (no /)
-
-- 5 / fable → Fable 5
-- /model 5.1 / 5.2 → Fable 5.1 / 5.2 (pinned)
-- 4.6 / 4.7 / 4.8 / opus → Opus [1m]
-- sonnet → Sonnet 4.6
-- haiku → Haiku 4.5
 
 ## Cortex duty + circuit breaker (not bridge commands)
 

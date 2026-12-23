@@ -474,8 +474,10 @@ class MainLoop:
                     text = f"{qp}\n{text}"
                 elif qp:
                     text = qp
+            if media_events and self._registry is not None:
+                self._registry.cancel_model_pick(from_wxid)
             if text and self._registry is not None:
-                verdict, reply = self._registry.dispatch(text)
+                verdict, reply = self._registry.dispatch(text, from_wxid)
                 inject = self._registry.pending_rewrite
                 if verdict == "handled":
                     if reply and from_wxid:

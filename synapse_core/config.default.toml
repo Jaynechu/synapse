@@ -34,9 +34,17 @@ cc_projects_dir = "~/.claude/projects"
 # Seeds BridgeState.model on a bridge that has never been switched. A persisted
 # /model choice wins over it; empty = let cc pick its own.
 default_model = ""
-# (wx) Model /clear lands on (canonical id, "[1m]" suffix kept). Empty = no
-# fixed default, /clear follows whatever model the session was already on.
+# (wx) Model /clear lands on (canonical id). Empty = no fixed default, /clear
+# follows whatever model the session was already on.
 clear_default_model = ""
+# The /model list is asked of cc itself and cached in the bridge's state dir.
+# Seconds to wait for cc's answer; past that the last saved list stays.
+model_catalog_timeout_s = 20.0
+# Seconds before a saved list is asked for again.
+model_catalog_max_age_s = 21600.0
+# Seconds between checks for an aged list or an updated cc binary. Failed
+# queries back off from here up to model_catalog_max_age_s.
+model_catalog_check_s = 60.0
 # Provider liveness: seconds of continuous stream silence before the soft
 # liveness check (poll process) and the hard idle kill (stall -> respawn).
 idle_soft_s = 60.0

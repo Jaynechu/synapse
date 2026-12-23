@@ -42,15 +42,15 @@ def test_resume_sid_calls_resolver_and_swaps() -> None:
 
     def resolver(sid: str) -> str | None:
         seen_sids.append(sid)
-        return "claude-opus-4-8[1m]"
+        return "claude-opus-4-8"
 
     reg, hooks = _make(state, resolve_resume_model=resolver)
     verdict, reply = reg.dispatch("/resume abcdef123456")
     assert verdict == "handled"
     assert seen_sids == ["abcdef123456"]
-    assert hooks.swap_calls == [("claude-opus-4-8[1m]", "abcdef123456")]
+    assert hooks.swap_calls == [("claude-opus-4-8", "abcdef123456")]
     assert state.session_id == "abcdef123456"
-    assert state.model == "claude-opus-4-8[1m]"
+    assert state.model == "claude-opus-4-8"
     assert "abcdef12" in (reply or "")
     assert "Opus 4.8" in (reply or "")
 
@@ -60,11 +60,11 @@ def test_resume_sid_resolver_miss_falls_back_to_default() -> None:
     reg, hooks = _make(
         state,
         resolve_resume_model=lambda _sid: None,
-        clear_default_model="claude-opus-4-6[1m]",
+        clear_default_model="claude-opus-4-6",
     )
     verdict, _ = reg.dispatch("/resume some-sid")
     assert verdict == "handled"
-    assert hooks.swap_calls == [("claude-opus-4-6[1m]", "some-sid")]
+    assert hooks.swap_calls == [("claude-opus-4-6", "some-sid")]
 
 
 def test_resume_empty_with_no_history_message() -> None:
@@ -78,7 +78,7 @@ def test_resume_empty_with_no_history_message() -> None:
 def test_resume_empty_lists_picker() -> None:
     state = BridgeState()
     rows = [
-        {"sid": "abcdef12-aaaa", "model": "claude-opus-4-6[1m]", "channel": "wx",
+        {"sid": "abcdef12-aaaa", "model": "claude-opus-4-6", "channel": "wx",
          "last_active": "2026-06-02T20:00:00Z", "title": "testuser-wx"},
         {"sid": "12345678-bbbb", "model": "sonnet", "channel": "cli",
          "last_active": "2026-06-02T19:00:00Z", "title": ""},
@@ -91,7 +91,7 @@ def test_resume_empty_lists_picker() -> None:
     # New layout: [ch] title (sid8) model HH:MM
     # `last_active` is UTC; HH:MM is rendered in the local zone so we only
     # assert the structural prefix and let the clock segment be free-form.
-    assert "1. [wx] testuser-wx (abcdef12) Opus 4.6 [1M] " in body
+    assert "1. [wx] testuser-wx (abcdef12) Opus 4.6 " in body
     # Empty title falls back to a placeholder so the row still has shape.
     assert "2. [cli] (untitled) (12345678) Sonnet " in body
     assert "Reply with the number" in body
@@ -100,14 +100,14 @@ def test_resume_empty_lists_picker() -> None:
 def test_resume_digit_picks_nth() -> None:
     state = BridgeState()
     rows = [
-        {"sid": "first-sid", "model": "claude-opus-4-6[1m]", "channel": "wx",
+        {"sid": "first-sid", "model": "claude-opus-4-6", "channel": "wx",
          "last_active": "x", "title": ""},
         {"sid": "second-sid", "model": "claude-sonnet-4-6", "channel": "cli",
          "last_active": "x", "title": ""},
     ]
 
     def resolver(sid: str) -> str | None:
-        return {"first-sid": "claude-opus-4-6[1m]",
+        return {"first-sid": "claude-opus-4-6",
                 "second-sid": "claude-sonnet-4-6"}[sid]
 
     reg, hooks = _make(
@@ -138,14 +138,14 @@ def test_resume_empty_arms_pending_picker() -> None:
     """
     state = BridgeState()
     rows = [
-        {"sid": "first-sid", "model": "claude-opus-4-6[1m]", "channel": "wx",
+        {"sid": "first-sid", "model": "claude-opus-4-6", "channel": "wx",
          "last_active": "x", "title": ""},
         {"sid": "second-sid", "model": "claude-sonnet-4-6", "channel": "cli",
          "last_active": "x", "title": ""},
     ]
 
     def resolver(sid: str) -> str | None:
-        return {"first-sid": "claude-opus-4-6[1m]",
+        return {"first-sid": "claude-opus-4-6",
                 "second-sid": "claude-sonnet-4-6"}[sid]
 
     reg, hooks = _make(

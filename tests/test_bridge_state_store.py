@@ -26,7 +26,7 @@ def test_bridge_state_persist_roundtrip(tmp_path: Path) -> None:
             "thinking_on": True,
             "quote_on": True,
             # A /model switch is the new default — it must survive a restart.
-            "model": "claude-opus-4-6[1m]",
+            "model": "claude-opus-4-6",
             "session_id": "ignored",
         },
     )
@@ -35,7 +35,7 @@ def test_bridge_state_persist_roundtrip(tmp_path: Path) -> None:
         "effort_level": "high",
         "thinking_on": True,
         "quote_on": True,
-        "model": "claude-opus-4-6[1m]",
+        "model": "claude-opus-4-6",
         "session_id": "ignored",
     }
 

@@ -24,6 +24,7 @@ from .config import load_config
 from synapse_core.debounce import InboundBuffer
 from synapse_core.health import HealthGate
 from synapse_core.logging_config import configure_logging
+from synapse_core.model_catalog import ModelCatalog
 from .ilink import ILinkClient
 from .ilink.rawlog import RawPollLogger
 from .ilink.retry import DEFAULT_RETRYABLE, with_retry
@@ -294,6 +295,7 @@ def main() -> int:
                 break
 
     usage_client = UsageClient()
+    model_catalog = ModelCatalog.from_config(cfg, CONFIG_DIR)
     _MARROW_PY = os.environ.get(
         "MARROW_PYTHON",
         str(Path.home() / "CC-Lab/marrow/.venv/bin/python"),
@@ -369,6 +371,7 @@ def main() -> int:
         usage_client=usage_client.fetch,
         fetch_diary=_fetch_diary,
         record_effort=_record_effort,
+        list_models=model_catalog.models,
         resolve_session_effort=lambda sid: marrow_session.get_session_effort(
             cfg.session_get_effort_command, sid
         ),
@@ -425,6 +428,7 @@ def main() -> int:
                 idle_loop.stop()
             except Exception as e:
                 logger.warning("idle_loop stop error: %s", e)
+            model_catalog.stop()
             try:
                 ilink.close()
             except Exception as e:
@@ -457,6 +461,7 @@ def main() -> int:
                 logger.info("bridge boot: resuming sid=%s", candidate[:8])
 
     idle_loop.start()
+    model_catalog.start()
     main_loop.start(boot_resume_sid=boot_resume_sid)
 
     # Pre-warm the typing ticket so the first turn's TypingPing doesn't pay

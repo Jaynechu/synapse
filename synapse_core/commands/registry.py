@@ -1,9 +1,9 @@
-"""Bridge-owned slash command + natural alias dispatch.
+"""Bridge-owned command dispatch.
 
 Match order (first match wins):
   1. Slash handlers: /info /model /clear /stop (unknown slash → error reply).
-  2. Literal commands: ``mm-`` / ``mm+`` (B8). Whole-message-only, lowercase-only.
-  3. Natural alias: text matches a MODEL_ALIASES key (case-insensitive, no other).
+  2. Bare digit answering the picker the previous message opened.
+  3. Literal commands: ``mm-`` / ``mm+`` (B8). Whole-message-only, lowercase-only.
   4. Forward → provider.
 
 All user-facing ack strings go through ``messages.t(key, style, **vars)`` —
@@ -15,8 +15,9 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from synapse_core import replay_bookmark, replay, session_lock
@@ -25,11 +26,12 @@ from pathlib import Path
 from typing import Literal
 
 from synapse_core import jsonl_edit
+from synapse_core.model_catalog import CatalogModel
+from synapse_core.model_ids import display_name, normalize_model
 from synapse_core.state import BridgeState
 from synapse_core.timeutil import to_local
 from synapse_core.usage import Usage
-from synapse_core.commands import messages
-from synapse_core.commands.aliases import MODEL_ALIASES, NATURAL_ALIASES, display_name, resolve_model
+from synapse_core.commands import messages, model_menu
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +104,7 @@ def _format_resume_picker(rows: list[dict]) -> str:
         project = cwd.rstrip("/").rsplit("/", 1)[-1] if cwd else ""
         tag = f"[{ch}·{project}]" if project else f"[{ch}]"
         title = (r.get("title") or "").strip() or "(untitled)"
-        model = display_name(r.get("model") or None)
+        model = display_name(normalize_model(r.get("model")))
         hh_mm = _fmt_last_active(r.get("last_active"))
         tail = f" {hh_mm}" if hh_mm else ""
         out.append(f"{i}. {tag} {title} ({sid}) {model}{tail}")
@@ -242,14 +244,25 @@ class CommandContext:
     # /diary: fetch diary content by date string. Returns (content, label) or
     # (None, None). None = not wired (bridge omits the closure).
     fetch_diary: Callable[[str], tuple[str | None, str | None]] | None = None
+    # /model: cc's own model list. Empty = not known yet.
+    list_models: Callable[[], Sequence[CatalogModel]] = field(
+        default_factory=lambda: lambda: ()
+    )
 
 
 class Registry:
-    """Match raw inbound user text against bridge handlers + aliases."""
+    """Match raw inbound user text against bridge handlers."""
 
     def __init__(self, ctx: CommandContext) -> None:
         self._ctx = ctx
         self._pending_rewrite: str | None = None
+        # chat -> the /model menu its previous message opened.
+        self._open_menus: dict[object, dict[str, CatalogModel]] = {}
+
+    def cancel_model_pick(self, chat: object) -> None:
+        """Close the chat's /model menu. For inbound messages that never reach
+        dispatch (media); dispatch does it for every text."""
+        self._open_menus.pop(chat, None)
 
     @property
     def pending_rewrite(self) -> str | None:
@@ -262,11 +275,11 @@ class Registry:
         """Render an ack in the current voice style."""
         return messages.t(key, self._ctx.state.voice_style, **vars)
 
-    def dispatch(self, raw: str) -> DispatchResult:
+    def dispatch(self, raw: str, chat: object = None) -> DispatchResult:
         """Route one inbound message. "handled" = consumed here (ack already
         chosen, state already mutated); "forward" = feed it to the LLM. Bridges
         may also gate user-activity side effects on the verdict and any pending
-        rewrite produced by the dispatch."""
+        rewrite produced by the dispatch. `chat` scopes the /model menu."""
         self._pending_rewrite = None
         if raw is None:
             return ("forward", None)
@@ -280,10 +293,15 @@ class Registry:
         pending = state.pending_picker
         if pending is not None:
             state.pending_picker = None
+        open_menu = self._open_menus.pop(chat, {})
 
         if text.startswith("/"):
             state.picker_rows = []
-            return ("handled", self._dispatch_slash(text[1:]))
+            return ("handled", self._dispatch_slash(text[1:], chat, open_menu))
+
+        if text in open_menu:
+            state.picker_rows = []
+            return ("handled", self._switch_model(open_menu[text].id))
 
         # Bare digit right after a /resume picker → route to picker handler.
         # picker_rows is consumed inside _handle_resume, not cleared here.
@@ -302,10 +320,6 @@ class Registry:
             return ("handled", self._handle_mm_minus())
         if text == _MM_PLUS:
             return ("handled", self._handle_mm_plus())
-
-        # Natural alias path: bare text-only alias (no digits — too easy to misfire).
-        if text.lower() in NATURAL_ALIASES:
-            return ("handled", self._handle_model(text))
 
         # Cross-channel session lock: auto-clear if another channel claimed this sid.
         ch = self._ctx.channel
@@ -338,13 +352,15 @@ class Registry:
 
     # ── slash routing ─────────────────────────────────────────────
 
-    def _dispatch_slash(self, body: str) -> str:
+    def _dispatch_slash(
+        self, body: str, chat: object, open_menu: dict[str, CatalogModel]
+    ) -> str:
         head, _, rest = body.partition(" ")
         name = head.lower()
         if name in ("info", "status", "usage"):
             return self._handle_info()
         if name == "model":
-            return self._handle_model(rest)
+            return self._handle_model(rest, chat, open_menu)
         if name in ("clear", "new"):
             return self._handle_clear()
         if name == "stop":
@@ -437,13 +453,27 @@ class Registry:
             return None
         return f"{pct:.0f}%({window})"
 
-    def _handle_model(self, rest: str) -> str:
+    def _handle_model(
+        self, rest: str, chat: object, open_menu: dict[str, CatalogModel]
+    ) -> str:
+        """Switch on a menu number or a full id; anything else shows the menu."""
+        token = rest.strip()
+        if re.fullmatch(r"claude-\S+", token):
+            return self._switch_model(token)
+        menu = model_menu.menu_models(self._ctx.list_models())
+        picked = (open_menu or menu).get(token)
+        if picked is not None:
+            return self._switch_model(picked.id)
+        if not menu:
+            return self._t("model.no_list")
+        self._open_menus[chat] = menu
+        current = self._safe_status().get("model_actual") or self._ctx.state.model
+        return self._t(
+            "model.menu", name=display_name(current), list=model_menu.render(menu, current)
+        )
+
+    def _switch_model(self, canonical: str) -> str:
         state = self._ctx.state
-        token = (rest or "").strip()
-        if not token:
-            aliases = "|".join(MODEL_ALIASES)
-            return self._t("model.usage", aliases=aliases)
-        canonical = resolve_model(token) or token
         name = display_name(canonical)
         if canonical == state.model:
             return self._t("model.same", name=name)
@@ -529,7 +559,7 @@ class Registry:
             if self._ctx.channel:
                 session_lock.release(old_sid, self._ctx.channel)
             self._ctx.forget_session()
-        resolved = self._ctx.resolve_resume_model(sid)
+        resolved = normalize_model(self._ctx.resolve_resume_model(sid))
         if resolved:
             branch = "resolved"
             model = resolved

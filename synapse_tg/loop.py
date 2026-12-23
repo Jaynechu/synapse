@@ -946,7 +946,7 @@ class TgLoop:
         # message that feeds the LLM apart from one the registry only consumes.
         # Nothing inside dispatch reads the bot/chat_id _track binds. Both are
         # synchronous, so no other task can observe the gap.
-        action, ack = self._registry.dispatch(text)
+        action, ack = self._registry.dispatch(text, update.message.chat_id)
         inject = self._registry.pending_rewrite
         self._track(context.bot, update.message.chat_id,
                      count_activity=(action == "forward" or bool(inject)))
@@ -988,6 +988,7 @@ class TgLoop:
         Caption (or sticker meta) goes in now; the Read instruction is appended
         at flush time once the file is on disk.
         """
+        self._registry.cancel_model_pick(message.chat_id)
         if kind == "sticker":
             stk = message.sticker
             lead = f"[sticker: emoji={stk.emoji or '?'}, set={stk.set_name or 'none'}]"

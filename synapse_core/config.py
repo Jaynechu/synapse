@@ -41,6 +41,9 @@ FIELDS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "cc_projects_dir": ("provider", "cc_projects_dir", BOTH),
     "default_model": ("provider", "default_model", BOTH),
     "clear_default_model": ("provider", "clear_default_model", WX),
+    "model_catalog_timeout_s": ("provider", "model_catalog_timeout_s", BOTH),
+    "model_catalog_max_age_s": ("provider", "model_catalog_max_age_s", BOTH),
+    "model_catalog_check_s": ("provider", "model_catalog_check_s", BOTH),
     "idle_soft_s": ("provider", "idle_soft_s", BOTH),
     "idle_hard_s": ("provider", "idle_hard_s", BOTH),
     "turn_output_cap": ("provider", "turn_output_cap", BOTH),
@@ -112,6 +115,9 @@ RENAMES: dict[tuple[str, str], tuple[str, str]] = {
 # the floor is rejected with a warning and the table value stands. These are
 # constraints, not defaults.
 _MIN: dict[str, tuple[float, bool]] = {
+    "model_catalog_timeout_s": (0, True),
+    "model_catalog_max_age_s": (0, True),
+    "model_catalog_check_s": (0, True),
     "idle_soft_s": (0, True),
     "idle_hard_s": (0, True),
     "unsolicited_storm_cap": (0, False),

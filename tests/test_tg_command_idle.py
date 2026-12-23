@@ -1,5 +1,5 @@
 """Only a message the registry forwards to the LLM counts as user activity on
-tg: anything dispatch swallows (known command, typo slash, bare alias, picker
+tg: anything dispatch swallows (known command, typo slash, picker
 digit) must leave the shell's silence window and any booked wake untouched,
 while the rest of _track (bot/chat tracking) still runs.
 
@@ -23,8 +23,8 @@ MIN = 60.0
 
 
 class _NoSpawnProvider:
-    """Stands in for ClaudeCodeProvider at the spawn boundary: an alias swap
-    ("opus") runs the real _swap_provider path without starting a cc process."""
+    """Stands in for ClaudeCodeProvider at the spawn boundary: a model swap
+    runs the real _swap_provider path without starting a cc process."""
 
     session_id = None
     turn_output_capped = False
@@ -108,9 +108,8 @@ def _build_loop(tmp_path: Path, chat_id: int = 111) -> tuple[TgLoop, _ShellSpy]:
     "/info",                # known command
     "/model",               # known command, no argument
     "/xyz",                 # typo slash -> unknown.cmd ack
-    "/opus 5o",             # typo of a model switch
+    "/opus",                # typo of a model switch
     "/ct-duty",             # cc cli command, never a bridge command
-    "opus",                 # bare natural alias
 ])
 async def test_dispatch_handled_text_does_not_count_as_activity(
     tmp_path: Path, text: str
@@ -125,7 +124,7 @@ async def test_dispatch_handled_text_does_not_count_as_activity(
     assert loop._pending_chat_id == 111
 
 
-@pytest.mark.parametrize("text", ["hello there", "info", "model opus"])
+@pytest.mark.parametrize("text", ["hello there", "info", "opus", "1"])
 async def test_forwarded_text_counts_as_activity(tmp_path: Path, text: str) -> None:
     loop, shell = _build_loop(tmp_path)
     update = _FakeUpdate(_FakeMessage(text))
@@ -191,7 +190,7 @@ def _wake(tmp_path: Path) -> float | None:
     return parse_wake_at(shell_state.read(tmp_path / "shells", "tg").get("next_wake_at"))
 
 
-@pytest.mark.parametrize("text", ["/info", "/opus 5o", "/model", "opus", "/ct-duty"])
+@pytest.mark.parametrize("text", ["/info", "/opus", "/model", "/ct-duty"])
 def test_handled_text_keeps_the_booked_wake(tmp_path: Path, text: str) -> None:
     loop, clock = _booked_loop(tmp_path)
     booked = _wake(tmp_path)

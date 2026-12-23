@@ -20,6 +20,7 @@ from synapse_core.commands.handlers import replay_for_channel
 from synapse_core.commands.registry import CommandContext, Registry
 from synapse_core.health import HealthGate
 from synapse_core.logging_config import configure_logging
+from synapse_core.model_catalog import ModelCatalog
 from synapse_core.sessionend.idle import IdleFireLoop
 from synapse_core.sessionend.tracker import SessionTracker
 from synapse_core.usage import UsageClient
@@ -97,6 +98,7 @@ def main() -> int:
 
     sessions = SessionTracker(state_path=session_state_path)
     usage_client = UsageClient()
+    model_catalog = ModelCatalog.from_config(cfg, data_dir)
 
     # --- closures (box pattern for deferred loop ref) ---
     loop_box: dict = {"loop": None}
@@ -220,6 +222,7 @@ def main() -> int:
         fetch_diary=loop._make_fetch_diary(),
         compact_handler=_compact_handler,
         record_effort=_record_effort,
+        list_models=model_catalog.models,
         resolve_session_effort=lambda sid: marrow_session.get_session_effort(
             cfg.session_get_effort_command, sid,
         ),
@@ -237,6 +240,7 @@ def main() -> int:
 
     # --- start ---
     idle_loop.start()
+    model_catalog.start()
 
     # HTTPX timeouts. get_updates uses a separate request; its read timeout must
     # stay above the long-poll timeout (PTB default 10s) so a poll never times
@@ -319,6 +323,7 @@ def main() -> int:
         loop._close_provider()
         health.stamp_clean_shutdown()
         idle_loop.stop()
+        model_catalog.stop()
         logger.info("synapse-tg shutdown complete")
 
     return 0

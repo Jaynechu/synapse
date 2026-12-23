@@ -1,1 +1,1 @@
-"""Bridge-owned slash commands and natural-language aliases."""
+"""Bridge-owned slash commands."""

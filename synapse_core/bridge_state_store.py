@@ -19,6 +19,8 @@ import os
 import tempfile
 from pathlib import Path
 
+from synapse_core.model_ids import normalize_model
+
 logger = logging.getLogger(__name__)
 
 PERSISTED_KEYS: tuple[str, ...] = (
@@ -74,12 +76,18 @@ def load(path: Path) -> dict:
         return {}
     # Only keep persisted keys — drop anything else silently.
     out = {k: data[k] for k in PERSISTED_KEYS if k in data}
+    if "model" in out:
+        out["model"] = normalize_model(out["model"])
     # model_resolved is the only structured value: drop a malformed map rather
     # than overlaying a non-dict onto BridgeState.
     raw_map = out.get("model_resolved")
     if raw_map is not None:
         out["model_resolved"] = (
-            {k: v for k, v in raw_map.items() if isinstance(k, str) and isinstance(v, str)}
+            {
+                token: actual
+                for k, v in raw_map.items()
+                if (token := normalize_model(k)) and (actual := normalize_model(v))
+            }
             if isinstance(raw_map, dict)
             else {}
         )

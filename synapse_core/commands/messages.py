@@ -42,9 +42,13 @@ MESSAGES: Final[dict[str, dict[str, str]]] = {
         "cn": "🤖是我是我还是我！",
         "en": "Already {name}",
     },
-    "model.usage": {
-        "cn": "查无此机，请重新输入：\n/model <{aliases}|claude-...>",
-        "en": "Command: /model <{aliases}|claude-...>",
+    "model.menu": {
+        "cn": "🤖 现役：{name}，换谁上？\n{list}\n回数字，或 /model <claude-...>",
+        "en": "Model (now: {name})\n{list}\nReply with a number, or /model <claude-...>",
+    },
+    "model.no_list": {
+        "cn": "🤖 名单还没到手，先报全名：/model <claude-...>",
+        "en": "No model list yet. Command: /model <claude-...>",
     },
 
     # ── /clear ──────────────────────────────────────────────────

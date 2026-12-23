@@ -50,12 +50,12 @@ def test_tg_model_switch_survives_restart(tmp_path: Path, monkeypatch: pytest.Mo
     loop = TgLoop(cfg)
     assert loop._state.model == "opus"  # config default seeds first boot
 
-    loop._registry.dispatch("/model sonnet")
-    assert loop._state.model == "sonnet"
+    loop._registry.dispatch("/model claude-sonnet-5-5")
+    assert loop._state.model == "claude-sonnet-5-5"
 
     # Simulated restart: fresh loop reads the same state file.
     reborn = TgLoop(cfg)
-    assert reborn._state.model == "sonnet"
+    assert reborn._state.model == "claude-sonnet-5-5"
 
 
 def test_tg_config_default_only_seeds_unswitched_bridge(tmp_path: Path) -> None:
@@ -71,10 +71,10 @@ def test_tg_clear_follows_saved_model_not_config_default(
     _stub_tg_provider(monkeypatch)
     cfg = TgConfig(data_dir=tmp_path / "tg-data", default_model="opus")
     loop = TgLoop(cfg)
-    loop._registry.dispatch("/model haiku")
+    loop._registry.dispatch("/model claude-haiku-5-5")
     loop._registry.dispatch("/clear")
-    assert loop._state.model == "haiku"
-    assert TgLoop(cfg)._state.model == "haiku"
+    assert loop._state.model == "claude-haiku-5-5"
+    assert TgLoop(cfg)._state.model == "claude-haiku-5-5"
 
 
 # ── wx ──────────────────────────────────────────────────────────
@@ -93,10 +93,10 @@ def test_wx_model_switch_survives_restart(tmp_path: Path) -> None:
         forget_session=_noop,
         persist_state=lambda: bridge_state_store.save(p, asdict(state)),
     )
-    Registry(ctx).dispatch("/model 5f")
-    assert state.model == "fable"
+    Registry(ctx).dispatch("/model claude-fable-5-2")
+    assert state.model == "claude-fable-5-2"
 
-    assert _wx_boot(p, cfg).model == "fable"
+    assert _wx_boot(p, cfg).model == "claude-fable-5-2"
 
 
 def test_wx_boot_falls_back_to_config_default(tmp_path: Path) -> None:
@@ -105,7 +105,7 @@ def test_wx_boot_falls_back_to_config_default(tmp_path: Path) -> None:
     assert _wx_boot(p, WxConfig(default_model="opus")).model == "opus"
 
 
-# ── /model persistence + alias passthrough ──────────────────────
+# ── /model persistence ────────────────────────────────────────
 
 
 def test_model_dispatch_fires_persist_immediately() -> None:
@@ -118,7 +118,7 @@ def test_model_dispatch_fires_persist_immediately() -> None:
         forget_session=_noop,
         persist_state=lambda: calls.append(state.model),
     )
-    Registry(ctx).dispatch("/model 5o")
-    # Stored as the floating cc alias, and written to disk on the spot.
-    assert state.model == "opus"
-    assert calls == ["opus"]
+    Registry(ctx).dispatch("/model claude-opus-5-5")
+    # Written to disk on the spot.
+    assert state.model == "claude-opus-5-5"
+    assert calls == ["claude-opus-5-5"]

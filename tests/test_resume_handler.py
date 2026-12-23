@@ -63,7 +63,7 @@ def _make(state: BridgeState, **overrides) -> tuple[Registry, _Hooks]:
 def test_resume_sid_runs_replay_before_swap() -> None:
     state = BridgeState(model="claude-opus-4-7")
     reg, hooks = _make(
-        state, resolve_resume_model=lambda _sid: "claude-opus-4-8[1m]"
+        state, resolve_resume_model=lambda _sid: "claude-opus-4-8"
     )
     verdict, reply = reg.dispatch("/resume abcdef123456")
 
@@ -74,7 +74,7 @@ def test_resume_sid_runs_replay_before_swap() -> None:
     ]
     # Order: replay read → bubbles emitted → provider swap.
     assert hooks.action_log == ["replay", "send", "swap"]
-    assert hooks.swap_calls == [("claude-opus-4-8[1m]", "abcdef123456")]
+    assert hooks.swap_calls == [("claude-opus-4-8", "abcdef123456")]
     # The ack reply still mentions the resumed sid + model.
     assert "abcdef12" in (reply or "")
     assert "Opus 4.8" in (reply or "")
@@ -83,7 +83,7 @@ def test_resume_sid_runs_replay_before_swap() -> None:
 def test_resume_digit_picks_nth_and_replays() -> None:
     state = BridgeState()
     rows = [
-        {"sid": "first-sid", "model": "claude-opus-4-6[1m]", "channel": "wx",
+        {"sid": "first-sid", "model": "claude-opus-4-6", "channel": "wx",
          "last_active": "x", "title": ""},
         {"sid": "second-sid-aaaa", "model": "claude-sonnet-4-6", "channel": "cli",
          "last_active": "x", "title": ""},
@@ -91,7 +91,7 @@ def test_resume_digit_picks_nth_and_replays() -> None:
     reg, hooks = _make(
         state,
         list_recent_sessions=lambda: rows,
-        resolve_resume_model=lambda sid: {"first-sid": "claude-opus-4-6[1m]",
+        resolve_resume_model=lambda sid: {"first-sid": "claude-opus-4-6",
                                           "second-sid-aaaa": "claude-sonnet-4-6"}[sid],
     )
     verdict, _ = reg.dispatch("/resume 2")
@@ -108,7 +108,7 @@ def test_resume_empty_does_not_replay() -> None:
     """Empty arg renders the picker; replay only fires after a sid is chosen."""
     state = BridgeState()
     rows = [
-        {"sid": "first-sid", "model": "claude-opus-4-6[1m]", "channel": "wx",
+        {"sid": "first-sid", "model": "claude-opus-4-6", "channel": "wx",
          "last_active": "2026-06-02T19:00:00Z", "title": "testuser"},
     ]
     reg, hooks = _make(state, list_recent_sessions=lambda: rows)

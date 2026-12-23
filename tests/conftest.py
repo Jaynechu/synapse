@@ -2,8 +2,8 @@
 any write to the LIVE marrow config dir, and stub the upstream (marrow/cortex)
 `config --resolved` subprocesses.
 
-`synapse_core.providers.cc.ClaudeCodeProvider.spawn()` is the only provider
-that shells out via `subprocess.Popen`. Scoped to cc.py's own `subprocess`
+`ClaudeCodeProvider.spawn()` and `model_catalog.query_models()` are the only code
+that starts claude via `subprocess.Popen`. Scoped to those modules' own `subprocess`
 binding (not the global module) so unrelated Popen/run callers (marrow_session
 mw lookups, alerts) keep working untouched.
 """
@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 import synapse_core.breaker as breaker
+import synapse_core.model_catalog as model_catalog
 import synapse_core.providers.cc as cc
 import synapse_core.upstream as upstream
 
@@ -70,6 +71,7 @@ def _block_real_process_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
     guarded = types.SimpleNamespace(**vars(subprocess))
     guarded.Popen = _blocked_popen
     monkeypatch.setattr(cc, "subprocess", guarded)
+    monkeypatch.setattr(model_catalog, "subprocess", guarded)
 
 
 # The real runtime dir. A test that resolves breaker.json / fuse_events.json

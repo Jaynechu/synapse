@@ -22,7 +22,7 @@ from synapse_tg.config import TgConfig
 from synapse_tg.loop import TgLoop
 from synapse_wx.loop import MainLoop
 
-REAL_ID = "claude-opus-5[1m]"
+REAL_ID = "claude-opus-5"
 
 
 class _Hooks:
@@ -54,7 +54,7 @@ def test_clear_ack_uses_cached_real_id() -> None:
     s = BridgeState(model="opus", model_resolved={"opus": REAL_ID})
     reg, _ = _reg(s)
     _, reply = reg.dispatch("/clear")
-    assert reply == "新机上线 🤖 Opus 5 [1M][High]"
+    assert reply == "新机上线 🤖 Opus 5[High]"
 
 
 def test_clear_ack_falls_back_to_alias_on_miss() -> None:
@@ -65,29 +65,13 @@ def test_clear_ack_falls_back_to_alias_on_miss() -> None:
     assert reply == "新机上线 🤖 Opus[High]"
 
 
-def test_model_ack_uses_cached_real_id() -> None:
-    s = BridgeState(model="sonnet", model_resolved={"opus": REAL_ID})
-    reg, _ = _reg(s)
-    _, reply = reg.dispatch("/model opus")
-    assert reply == "🤖(Opus 5 [1M])上线中..."
-
-
-def test_model_ack_falls_back_to_alias_on_miss() -> None:
-    s = BridgeState(model="sonnet")
-    reg, _ = _reg(s)
-    _, reply = reg.dispatch("/model opus")
-    assert reply == "🤖(Opus)上线中..."
-
-
 def test_cache_never_leaks_into_state_model_or_spawn_arg() -> None:
     """Display-only: neither state.model nor the `--model` token changes."""
-    s = BridgeState(model="sonnet", model_resolved={"opus": REAL_ID})
+    s = BridgeState(model="opus", model_resolved={"opus": REAL_ID})
     reg, hooks = _reg(s)
-    reg.dispatch("/model opus")
-    assert s.model == "opus"
     reg.dispatch("/clear")
     assert s.model == "opus"
-    assert hooks.swap_calls == [("opus", None), ("opus", None)]
+    assert hooks.swap_calls == [("opus", None)]
 
 
 # ── no provider read on the ack path ──────────────────────────
@@ -155,9 +139,9 @@ def test_clear_and_model_acks_do_no_provider_reads(tmp_path: Path) -> None:
         )
     )
     _, cleared = reg.dispatch("/clear")
-    _, switched = reg.dispatch("/model sonnet")
-    assert cleared == "新机上线 🤖 Opus 5 [1M][High]"
-    assert switched == "🤖(Sonnet)上线中..."
+    _, switched = reg.dispatch("/model claude-sonnet-5-5")
+    assert cleared == "新机上线 🤖 Opus 5[High]"
+    assert switched == "🤖(Sonnet 5.5)上线中..."
     assert loop._provider.reads == 0
 
 
@@ -177,10 +161,10 @@ def test_wx_init_event_caches_and_persists(tmp_path: Path) -> None:
     assert saved == [{"opus": REAL_ID}]
     # cc ships a new generation for the same alias: overwrite + persist.
     loop._apply_init_event(
-        {"type": "system", "subtype": "init", "model": "claude-opus-6[1m]"}
+        {"type": "system", "subtype": "init", "model": "claude-opus-6"}
     )
-    assert state.model_resolved == {"opus": "claude-opus-6[1m]"}
-    assert saved[-1] == {"opus": "claude-opus-6[1m]"}
+    assert state.model_resolved == {"opus": "claude-opus-6"}
+    assert saved[-1] == {"opus": "claude-opus-6"}
     assert state.model == "opus"
 
 
@@ -207,7 +191,7 @@ def test_map_survives_state_round_trip(tmp_path: Path) -> None:
         setattr(reborn, k, v)
     assert reborn.model_resolved == {"opus": REAL_ID}
     _, reply = _reg(reborn)[0].dispatch("/clear")
-    assert reply == "新机上线 🤖 Opus 5 [1M][High]"
+    assert reply == "新机上线 🤖 Opus 5[High]"
 
 
 def test_malformed_map_on_disk_is_dropped(tmp_path: Path) -> None:
