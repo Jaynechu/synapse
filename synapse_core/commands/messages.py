@@ -43,7 +43,7 @@ MESSAGES: Final[dict[str, dict[str, str]]] = {
         "en": "Already {name}",
     },
     "model.menu": {
-        "cn": "🤖 现役：{name}，换谁上？\n{list}\n回数字，或 /model <claude-...>",
+        "cn": "🤖 可选模型：\n{list}\n其他模型需输入完整ID: e.g. /model <claude-opus-5-6>",
         "en": "Model (now: {name})\n{list}\nReply with a number, or /model <claude-...>",
     },
     "model.no_list": {
